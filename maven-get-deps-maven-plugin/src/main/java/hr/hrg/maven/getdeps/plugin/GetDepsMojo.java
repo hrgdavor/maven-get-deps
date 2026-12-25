@@ -1,6 +1,7 @@
 package hr.hrg.maven.getdeps.plugin;
 
 import hr.hrg.maven.getdeps.api.ArtifactDescriptor;
+import hr.hrg.maven.getdeps.api.ClasspathLock;
 import hr.hrg.maven.getdeps.api.DependencySizeReport;
 import hr.hrg.maven.getdeps.api.ResolutionResult;
 import hr.hrg.maven.getdeps.maven.MavenDependencyResolver;
@@ -18,6 +19,7 @@ import org.eclipse.aether.repository.RemoteRepository;
 import java.io.File;
 import java.io.FileWriter;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -57,6 +59,22 @@ public class GetDepsMojo extends AbstractMojo {
 
     @Parameter(property = "reportFile")
     private File reportFile;
+
+    /**
+     * Writes a classpath lock file (jcodebuddy classpath-lock format: sorted coordinates for
+     * third-party jars, repo-relative {@code <module>/target/classes} for siblings) to this path,
+     * with a {@code .hashes} companion beside it. Same exclusions apply as to the coordinate output.
+     */
+    @Parameter(property = "lockFile")
+    private File lockFile;
+
+    /** How in-project sibling modules leave the lock: relative ({@code <module>/target/classes}, the default) or coordinate. */
+    @Parameter(property = "lockSiblings", defaultValue = "relative")
+    private String lockSiblings;
+
+    /** Base for the lock's relative references (default: the topmost ancestor directory of the pom chain). */
+    @Parameter(property = "lockRoot")
+    private File lockRoot;
 
     /** Comma-separated list of groupIds to exclude (e.g. {@code hr.hrg,com.example}). */
     @Parameter(property = "excludeGroupIds", defaultValue = "")
@@ -135,6 +153,32 @@ public class GetDepsMojo extends AbstractMojo {
                 }
             } else {
                 getLog().info("Resolved Dependencies:\n" + output);
+            }
+
+            if (lockFile != null) {
+                ClasspathLock.Siblings siblings;
+                if ("relative".equalsIgnoreCase(lockSiblings)) {
+                    siblings = ClasspathLock.Siblings.REFERENCE;
+                } else if ("coordinate".equalsIgnoreCase(lockSiblings)) {
+                    siblings = ClasspathLock.Siblings.COORDINATE;
+                } else {
+                    throw new MojoExecutionException(
+                            "Unknown lockSiblings value: " + lockSiblings + " (expected relative or coordinate)");
+                }
+                Path moduleDir = project.getFile().toPath().toAbsolutePath().getParent();
+                Path root = lockRoot != null
+                        ? lockRoot.toPath().toAbsolutePath().normalize()
+                        : ClasspathLock.deriveRoot(moduleDir);
+                List<ArtifactDescriptor> lockDeps = new ArrayList<>();
+                for (ArtifactDescriptor dep : result.dependencies()) {
+                    if (excludedGroups.contains(dep.groupId())) continue;
+                    if (excludedArtifacts.contains(dep.artifactId())) continue;
+                    lockDeps.add(dep);
+                }
+                int lockEntries = ClasspathLock.write(lockFile.toPath(), moduleDir, lockDeps, root, siblings);
+                getLog().info("Classpath lock written to " + lockFile.toPath().toAbsolutePath()
+                        + " (" + lockEntries + " entries, siblings=" + lockSiblings
+                        + ", root=" + root + ", hashes=" + ClasspathLock.companionFor(lockFile.toPath().toAbsolutePath()) + ")");
             }
 
             if (reportFile != null) {

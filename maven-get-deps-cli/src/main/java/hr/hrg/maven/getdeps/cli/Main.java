@@ -1,6 +1,7 @@
 package hr.hrg.maven.getdeps.cli;
 
 import hr.hrg.maven.getdeps.api.ArtifactDescriptor;
+import hr.hrg.maven.getdeps.api.ClasspathLock;
 import hr.hrg.maven.getdeps.api.DependencyResolver;
 import hr.hrg.maven.getdeps.api.DependencySizeReport;
 import hr.hrg.maven.getdeps.api.ResolutionResult;
@@ -28,6 +29,12 @@ public class Main {
         options.addOption("E", "extended", false, "Extended output format (matches Maven dependency:list)");
         options.addOption("dm", "debug-match", true, "Filter for mimic debug trace logs (e.g. jaxb-runtime)");
         options.addOption("ss", "skip-siblings", false, "Skip sibling modules in the final output (Mimic only)");
+        options.addOption("L", "lock", true,
+                "Write a classpath lock file (jcodebuddy classpath-lock format) to this path, with a .hashes companion beside it");
+        options.addOption(null, "lock-siblings", true,
+                "How in-project sibling modules leave the lock: relative (<module>/target/classes, the default) or coordinate");
+        options.addOption(null, "lock-root", true,
+                "Base for the lock's relative references (default: the topmost ancestor directory of the pom chain)");
         options.addOption("h", "help", false, "Print this help message");
 
         CommandLineParser parser = new DefaultParser();
@@ -125,6 +132,30 @@ public class Main {
                     }
                     Files.writeString(reportFilePath, report);
                     System.out.println("Dependency size report written to: " + reportPath);
+                }
+
+                String lockPath = cmd.getOptionValue("lock");
+                if (lockPath != null) {
+                    String siblingsArg = cmd.getOptionValue("lock-siblings", "relative");
+                    ClasspathLock.Siblings siblings;
+                    if ("relative".equalsIgnoreCase(siblingsArg)) {
+                        siblings = ClasspathLock.Siblings.REFERENCE;
+                    } else if ("coordinate".equalsIgnoreCase(siblingsArg)) {
+                        siblings = ClasspathLock.Siblings.COORDINATE;
+                    } else {
+                        System.err.println("Unknown --lock-siblings value: " + siblingsArg
+                                + " (expected relative or coordinate)");
+                        return;
+                    }
+                    Path moduleDir = Path.of(pomPath).toAbsolutePath().getParent();
+                    Path root = cmd.hasOption("lock-root")
+                            ? Path.of(cmd.getOptionValue("lock-root")).toAbsolutePath().normalize()
+                            : ClasspathLock.deriveRoot(moduleDir);
+                    int entries = ClasspathLock.write(Path.of(lockPath), moduleDir,
+                            finalResult.dependencies(), root, siblings);
+                    System.out.println("Classpath lock written to " + Path.of(lockPath).toAbsolutePath()
+                            + " (" + entries + " entries, siblings=" + siblingsArg.toLowerCase()
+                            + ", root=" + root + ", hashes=" + ClasspathLock.companionFor(Path.of(lockPath).toAbsolutePath()) + ")");
                 }
             }
 

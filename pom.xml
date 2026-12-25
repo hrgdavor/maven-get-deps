@@ -6,7 +6,7 @@
 
     <groupId>hr.hrg</groupId>
     <artifactId>maven-get-deps-parent</artifactId>
-    <version>1.0.5</version>
+    <version>1.0.7</version>
     <packaging>pom</packaging>
 
     <name>Maven Get Deps Parent</name>
@@ -14,9 +14,9 @@
     <url>https://github.com/hrgdavor/maven-get-deps</url>
 
     <properties>
-        <revision>1.0.5</revision>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <revision>1.0.7</revision>
+        <maven.compiler.source>22</maven.compiler.source>
+        <maven.compiler.target>22</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <resolver.version>1.9.18</resolver.version>
         <maven.version>3.9.6</maven.version>
@@ -59,23 +59,25 @@
             <dependency>
                 <groupId>hr.hrg</groupId>
                 <artifactId>maven-get-deps-api</artifactId>
-                <version>1.0.5</version>
+                <version>1.0.7</version>
             </dependency>
             <dependency>
                 <groupId>hr.hrg</groupId>
                 <artifactId>maven-get-deps-maven</artifactId>
-                <version>1.0.5</version>
+                <version>1.0.7</version>
             </dependency>
             <dependency>
                 <groupId>hr.hrg</groupId>
                 <artifactId>maven-get-deps-mimic</artifactId>
-                <version>1.0.5</version>
+                <version>1.0.7</version>
             </dependency>
 
             <dependency>
                 <groupId>hr.hrg</groupId>
                 <artifactId>wyhash</artifactId>
-                <version>1.0.0</version>
+                <!-- The one content hash, from its own checkout (D:\wrk\core\wyhash — hr.hrg:wyhash
+                     is installed from there, never copied here); 1.2.0 is that checkout's version. -->
+                <version>1.2.0</version>
             </dependency>
             <!-- Maven Resolver API -->
             <dependency>
@@ -193,10 +195,21 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.13.0</version>
                     <configuration>
-                        <release>17</release>
+                        <!-- 22, not 17: the one content hash (hr.hrg:wyhash, from its own
+                             checkout D:\wrk\core\wyhash) is compiled at release 22 and its
+                             Wyhash64 API names java.lang.foreign.MemorySegment — finalised in
+                             JDK 22 — so a 17 baseline cannot compile against the jar at all. -->
+                        <release>22</release>
                     </configuration>
                 </plugin>
                 <!-- Add other plugin versions here -->
+                <!-- Surefire 3.x: the default lifecycle binding's 2.12.4 cannot run JUnit 5 at all —
+                     it silently runs zero tests, which is how a suite looks green without running. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.2.5</version>
+                </plugin>
             </plugins>
         </pluginManagement>
     </build>
@@ -239,7 +252,14 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.1.0</version>
+                        <!-- 3.2.7, aligned with the core/wyhash release pom (D:\wrk\core\wyhash,
+                             publishing.md): the passphrase-from-environment route — MAVEN_GPG_PASSPHRASE,
+                             the default of the plugin's passphraseEnvName — only exists from 3.2.0.
+                             3.1.0 never reads the variable and falls back to asking gpg-agent, which a
+                             batch build cannot answer. The loopback pinentry gpg argument then lets the
+                             plugin feed the environment passphrase to gpg instead of opening a prompt.
+                             (No double dash inside this comment: XML forbids it.) -->
+                        <version>3.2.7</version>
                         <configuration>
                             <gpgArguments>
                                 <arg>--pinentry-mode</arg>

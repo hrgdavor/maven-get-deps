@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="maven-get-deps-api" />
+        <module name="maven-get-deps-maven" />
+        <module name="maven-get-deps-cli" />
+        <module name="get-deps-maven-plugin" />
+        <module name="maven-get-deps-mimic" />
+      </profile>
+    </annotationProcessing>
+  </component>
+</project>
